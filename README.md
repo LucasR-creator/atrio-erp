@@ -4,7 +4,7 @@ Sistema de gestão empresarial em desenvolvimento, construído com Python, FastA
 
 ## Demonstração online
 
-[Experimente a demonstração do Átrio ERP](https://lucasr-creator.github.io/-trio-ERP/). Os dados são fictícios e ficam apenas no navegador. A demonstração não utiliza a API ou banco de dados do sistema completo.
+[Experimente a demonstração do Átrio ERP](https://lucasr-creator.github.io/atrio-erp/). Os dados são fictícios e ficam apenas no navegador. A demonstração não utiliza a API ou banco de dados do sistema completo.
 
 ## O que esta versão oferece
 
@@ -21,7 +21,7 @@ A interface foi recriada porque os arquivos originais não estavam no repositór
 Instale Python 3.11 ou superior e Git. No terminal:
 
 ```powershell
-git clone https://github.com/LucasR-creator/-trio-ERP.git atrio-erp
+git clone https://github.com/LucasR-creator/atrio-erp.git atrio-erp
 cd atrio-erp
 .\iniciar_windows.bat
 ```
@@ -85,3 +85,4 @@ Painel da demonstração online com dados fictícios:
 ## Autor
 
 Lucas Rocha da Cruz — [LucasR-creator](https://github.com/LucasR-creator).
+
