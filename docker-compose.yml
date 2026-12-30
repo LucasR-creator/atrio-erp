@@ -16,6 +16,7 @@ services:
     restart: unless-stopped
     environment:
       APP_ENV: production
+      BUSINESS_TIMEZONE: ${BUSINESS_TIMEZONE:-America/Bahia}
       DATABASE_URL: postgresql+psycopg://atrio:${POSTGRES_PASSWORD}@db:5432/atrio
     ports: ["127.0.0.1:8000:8000"]
     depends_on:

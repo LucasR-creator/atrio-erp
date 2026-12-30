@@ -5,3 +5,5 @@ data/*.db
 .env
 *.pyc
 contatos_recebidos.csv
+
+.ruff_cache/
