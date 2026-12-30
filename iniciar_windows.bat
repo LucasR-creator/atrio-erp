@@ -31,7 +31,7 @@ if errorlevel 1 (
 )
 
 :dependencias
-if exist ".venv\.atrio_ready" goto iniciar
+if exist ".venv\.atrio_ready_v2" goto iniciar
 
 echo Instalando bibliotecas na primeira execucao...
 ".venv\Scripts\python.exe" -m pip install -r requirements.txt
@@ -40,7 +40,7 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-echo ok> ".venv\.atrio_ready"
+echo ok> ".venv\.atrio_ready_v2"
 
 :iniciar
 echo.
