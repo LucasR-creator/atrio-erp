@@ -1,0 +1,37 @@
+name: Testes do Átrio
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  sqlite:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m pytest -q
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: atrio_test
+          POSTGRES_USER: atrio_test
+          POSTGRES_PASSWORD: atrio_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U atrio_test -d atrio_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      ATRIO_TEST_POSTGRES_URL: postgresql+psycopg://atrio_test:atrio_test@localhost:5432/atrio_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m pytest -q
