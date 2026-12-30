@@ -1,6 +1,17 @@
 const content = document.querySelector('#content');
 const notice = document.querySelector('#notice');
-let me, view = 'dashboard';
+let me, view = 'dashboard', renderVersion=0;
+const pendingSales = new Map();
+function saleKey(payload){
+  const slot = JSON.stringify([me.company.id, me.user.id, payload]);
+  let key = pendingSales.get(slot);
+  try {key = key || sessionStorage.getItem('atrio-sale:'+slot);} catch (_) {}
+  if(!key){key=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');}
+  pendingSales.set(slot,key);
+  try {sessionStorage.setItem('atrio-sale:'+slot,key);} catch (_) {}
+  return {key, slot};
+}
+function clearSale(slot){pendingSales.delete(slot);try {sessionStorage.removeItem('atrio-sale:'+slot);} catch (_) {}}
 const labels = {dashboard:'Visão geral',products:'Produtos',stock:'Estoque',sales:'Vendas',finance:'Financeiro',customers:'Clientes',suppliers:'Fornecedores'};
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money = n => Number(n || 0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
@@ -19,12 +30,14 @@ function field(label,name,type='text',extra=''){return `<label>${label}<input na
 function select(label,name,items){return `<label>${label}<select name="${name}" required>${items}</select></label>`;}
 function form(title,fields){return `<div class="panel"><h3>${title}</h3><form id="entry"><div class="form-grid">${fields}</div><div class="form-actions"><button class="button small">Salvar</button></div></form></div>`;}
 async function render(){
+  const version=++renderVersion;
   notice.hidden=true; document.querySelector('#page-title').textContent=labels[view]; document.querySelector('#breadcrumb').textContent=labels[view].toUpperCase();
   document.querySelectorAll('#menu button').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
   content.innerHTML='<div class="empty">Carregando...</div>';
   try {
     if(view==='dashboard'){
       const d=await api('/dashboard');
+      if(version!==renderVersion)return;
       content.innerHTML=`<div class="welcome"><h2>Olá, ${escapeHtml(me.user.name.split(' ')[0])} 👋</h2><p>Acompanhe os principais números da sua empresa.</p></div><div class="stats"><div class="stat"><span class="icon">↗</span><small>VENDAS NO MÊS</small><strong>${money(d.month_revenue)}</strong><p class="muted">${d.month_sales_count} venda(s) no mês</p></div><div class="stat"><span class="icon">◫</span><small>SALDO EM CAIXA</small><strong>${money(d.cash)}</strong><p class="muted">Lançamentos pagos</p></div><div class="stat"><span class="icon">▤</span><small>PRODUTOS ATIVOS</small><strong>${d.product_count}</strong><p class="muted">${d.stock_units} unidades em estoque</p></div><div class="stat"><span class="icon">♙</span><small>CLIENTES</small><strong>${d.customer_count}</strong><p class="muted">Clientes cadastrados</p></div></div><div class="grid"><div class="panel"><h3>Atividades recentes</h3><p class="sub">Últimas ações realizadas no sistema</p>${table(['Atividade','Detalhes'],d.activities.map(a=>[a.action,a.detail]))}</div><div class="panel"><h3>Atenção ao estoque</h3><p class="sub">Produtos com saldo baixo</p>${table(['Produto','Saldo','Mínimo'],d.low_stock.map(p=>[p.name,p.quantity,p.minimum]))}</div></div>`;
       return;
     }
@@ -36,11 +49,11 @@ async function render(){
       html+=`<div class="panel"><div class="toolbar"><h2>Produtos cadastrados</h2><span class="muted">${data.length} produto(s)</span></div>${table(['Produto','SKU','Preço','Saldo'],data.map(p=>[p.name,p.sku,money(p.price),p.quantity]))}</div>`;
     } else if(view==='stock'){
       const products=await api('/products'); endpoint='/stock';
-      html=form('Movimentar estoque',select('Produto','product_id',options(products,'id','name'))+select('Unidade','branch_id',branches)+field('Quantidade (negativo para saída)','delta','number','required')+field('Observação','note'));
+      html=form('Movimentar estoque',select('Produto','product_id',options(products.filter(p=>p.active),'id','name'))+select('Unidade','branch_id',branches)+field('Quantidade (negativo para saída)','delta','number','required')+field('Observação','note'));
       html+=`<div class="panel"><h3>Saldo por produto</h3>${table(['Produto','SKU','Quantidade','Mínimo'],products.map(p=>[p.name,p.sku,p.quantity,p.minimum]))}</div>`;
     } else if(view==='sales'){
       const [products,data]=await Promise.all([api('/products'),api('/sales')]); endpoint='/sales';
-      html=form('Registrar venda',select('Produto','product_id',options(products,'id','name'))+field('Quantidade','quantity','number','min="1" value="1" required')+select('Unidade','branch_id',branches)+select('Pagamento','payment',['Pix','Dinheiro','Cartão','Boleto','Outro'].map(x=>`<option>${x}</option>`).join('')));
+      html=form('Registrar venda',select('Produto','product_id',options(products.filter(p=>p.active),'id','name'))+field('Quantidade','quantity','number','min="1" value="1" required')+select('Unidade','branch_id',branches)+select('Pagamento','payment',['Pix','Dinheiro','Cartão','Boleto','Outro'].map(x=>`<option>${x}</option>`).join('')));
       build=x=>({branch_id:x.branch_id,payment:x.payment,items:[{product_id:x.product_id,quantity:x.quantity}]});
       html+=`<div class="panel"><h3>Vendas recentes</h3>${table(['Pedido','Pagamento','Total','Situação'],data.map(s=>['#'+s.id,s.payment,money(s.total),s.status]))}</div>`;
     } else if(view==='finance'){
@@ -52,11 +65,13 @@ async function render(){
       html=form(view==='customers'?'Cadastrar cliente':'Cadastrar fornecedor',field('Nome','name','text','required minlength="2"')+field('CPF ou CNPJ','tax_id')+field('E-mail','email','email')+field('Telefone','phone'));
       html+=`<div class="panel"><h3>Cadastros</h3>${table(['Nome','Documento','E-mail','Telefone'],data.map(x=>[x.name,x.tax_id,x.email,x.phone]))}</div>`;
     }
+    if(version!==renderVersion)return;
     content.innerHTML=html;
     const entry=document.querySelector('#entry');
-    entry.addEventListener('submit',async e=>{e.preventDefault(); const button=entry.querySelector('button'); button.disabled=true; notice.hidden=true; try {await api(endpoint,{method:'POST',body:JSON.stringify(build(Object.fromEntries(new FormData(entry))))}); await render();} catch(err){showError(err);} finally {button.disabled=false;}});
-  }catch(err){content.innerHTML='<div class="empty">Não foi possível carregar os dados.</div>'; showError(err);}
+    if(!entry)return;
+    entry.addEventListener('submit',async e=>{e.preventDefault(); const button=entry.querySelector('button'); button.disabled=true; notice.hidden=true; try {const payload=build(Object.fromEntries(new FormData(entry))); const pending=endpoint==='/sales'?saleKey(payload):null; await api(endpoint,{method:'POST',body:JSON.stringify(payload),headers:pending?{'Idempotency-Key':pending.key}:{}}); if(pending)clearSale(pending.slot); await render();} catch(err){showError(err);} finally {button.disabled=false;}});
+  }catch(err){if(version!==renderVersion)return;content.innerHTML='<div class="empty">Não foi possível carregar os dados.</div>'; showError(err);}
 }
 document.querySelector('#menu').addEventListener('click', e=>{const button=e.target.closest('button[data-view]'); if(button){view=button.dataset.view;render();}});
 document.querySelector('#logout').addEventListener('click',async()=>{try{await api('/auth/logout',{method:'POST'});location.href='/entrar';}catch(e){showError(e);}});
-(async()=>{try{me=await api('/me');document.querySelector('#company').textContent=me.company.name;await render();}catch(e){showError(e);}})();
+(async()=>{try{me=await api('/me');if(me.user.role==='employee'){view='sales';document.querySelectorAll('#menu button').forEach(b=>{if(!['sales','customers'].includes(b.dataset.view))b.hidden=true;});}document.querySelector('#company').textContent=me.company.name;await render();}catch(e){showError(e);}})();
